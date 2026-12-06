@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bud Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, direct, a tool you use while crawling under the sofa
+   IDEA: a hot/cold thermometer from the children's game
+   PICTURE: one big ring gauge that turns from ice blue to red as you get closer
+   COLOUR and TYPE: deep night ground, cold #3aa0ff to hot #ff3b2f; Space Grotesk + Inter
+   LAYOUT: gauge first, then the device list, then help */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f8,#0c0f14);--card:light-dark(#fff,#151a22);--ink:light-dark(#11151b,#eef2f6);--mute:light-dark(#5a6573,#9aa6b4);--line:light-dark(#dde3ea,#232b36);--heat:#3aa0ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:680px;margin:0 auto;padding:clamp(20px,4vw,40px) 16px 48px}
+h1{font:700 clamp(30px,6vw,44px)/1.05 "Space Grotesk",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:600 20px/1.2 "Space Grotesk",sans-serif;margin:28px 0 10px}
+.sub{color:var(--mute);margin:0 0 20px}
+.gauge{position:relative;aspect-ratio:1;max-width:340px;margin:0 auto}
+.gauge svg{width:100%;height:100%;display:block}
+.read{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.word{font:700 clamp(34px,9vw,54px)/1 "Space Grotesk",sans-serif;color:var(--heat);transition:color .4s}
+.rssi{color:var(--mute);font-size:15px;margin-top:6px;white-space:nowrap}
+.target{text-align:center;font-weight:600;margin:10px 0 0;min-height:1.5em}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:#ff3b2f;border-color:#ff3b2f;color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #3aa0ff;outline-offset:2px}
+label.tg{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--mute)}
+input[type=checkbox]{width:20px;height:20px}
+ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+li button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:10px 14px}
+li:last-child button{border-bottom:0}
+li button.on{background:light-dark(#ffeceb,#2a1514)}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{flex:none;width:90px;height:10px;border-radius:6px;background:var(--line);align-self:center;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+.empty{padding:16px;color:var(--mute)}
+.warn{background:light-dark(#fff4e0,#2b2110);border:1px solid light-dark(#f2c97a,#5c4417);border-radius:14px;padding:14px 16px;margin:16px 0}
+ol{padding-left:20px}li{margin:4px 0}code{overflow-wrap:anywhere;background:var(--line);padding:1px 5px;border-radius:5px}
+@media(prefers-reduced-motion:reduce){.word,#arc{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Find my earbuds</h1>
+<p class="sub">Walk around slowly. The ring turns red as you get closer to your buds.</p>
+
+<div class="gauge">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="84" fill="none" stroke="var(--line)" stroke-width="16"/>
+    <circle id="arc" cx="100" cy="100" r="84" fill="none" stroke="var(--heat)" stroke-width="16" stroke-linecap="round"
+      stroke-dasharray="527.8" stroke-dashoffset="527.8" transform="rotate(-90 100 100)" style="transition:stroke-dashoffset .5s,stroke .4s"/>
+  </svg>
+  <div class="read" aria-live="polite"><div class="word" id="word">Ready</div><div class="rssi" id="rssi">Tap Start to scan</div></div>
+</div>
+<p class="target" id="target"></p>
+
+<div class="row">
+  <button class="go" id="start">Start scanning</button>
+  <button id="stop" hidden>Stop</button>
+  <label class="tg"><input type="checkbox" id="beep" checked> Beep faster when closer</label>
+</div>
+
+<div id="unsupported" class="warn" hidden>
+  <strong>This browser can’t scan for Bluetooth signals.</strong>
+  <ol>
+    <li>Use <b>Chrome on an Android phone</b>. iPhone browsers can’t do this.</li>
+    <li>In Chrome, open <code>chrome://flags/#enable-experimental-web-platform-features</code>, set it to <b>Enabled</b>, and restart Chrome.</li>
+    <li>Turn on Bluetooth <b>and Location</b> on the phone, then reload this page.</li>
+  </ol>
+</div>
+<p id="err" class="warn" hidden></p>
+
+<h2>Nearby devices</h2>
+<label class="tg"><input type="checkbox" id="all"> Show all devices, not just ones that look like earbuds</label>
+<ul id="list"><li class="empty">Nothing yet. Start scanning.</li></ul>
+
+<h2>Before you start</h2>
+<ol>
+  <li>Take the buds <b>out of your phone’s connection</b>: Settings → Bluetooth → CMF Buds Pro 2 → <b>Disconnect</b> (don’t “Forget”). Buds that are disconnected send out signals this page can pick up. Buds connected to your phone often go quiet.</li>
+  <li>This works only if the buds are <b>out of the case and have battery left</b>. A closed case sends nothing.</li>
+  <li>Tap your buds in the list, then walk slowly. Hold the phone still for a few seconds in each spot, because the signal jumps around.</li>
+  <li>If your buds don’t show a name, tick “Show all devices” and look for a signal that gets stronger as you move one way.</li>
+</ol>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const devs=new Map(); let scan=null, pick=null, ac=null, beepT=null;
+const looksLikeBuds=n=>/cmf|buds|nothing|ear/i.test(n||'');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// map RSSI (-100 far .. -40 touching) to 0..1
+const heat=r=>Math.max(0,Math.min(1,(r+100)/60));
+const colour=h=>`hsl(${Math.round(210-210*h)} 95% 55%)`;
+const words=[[.85,'On fire!'],[.68,'Hot'],[.5,'Warm'],[.3,'Cool'],[0,'Cold']];
+
+if(!(navigator.bluetooth&&navigator.bluetooth.requestLEScan)){$('unsupported').hidden=false;$('start').disabled=true}
+
+function onAdv(e){
+  const id=e.device.id, name=e.name||e.device.name||'';
+  let d=devs.get(id); if(!d){d={id,name,hist:[]};devs.set(id,d)}
+  if(name)d.name=name;
+  if(typeof e.rssi==='number'){d.hist.push(e.rssi);if(d.hist.length>8)d.hist.shift()}
+  d.seen=Date.now();
+  d.avg=d.hist.reduce((a,b)=>a+b,0)/d.hist.length;
+}
+
+function render(){
+  const now=Date.now(), showAll=$('all').checked;
+  const rows=[...devs.values()].filter(d=>now-d.seen<15000&&d.hist.length&&(showAll||looksLikeBuds(d.name)||d.id===pick)).sort((a,b)=>b.avg-a.avg);
+  $('list').innerHTML=rows.length?rows.map(d=>{const h=heat(d.avg);return `<li><button data-id="${esc(d.id)}" class="${d.id===pick?'on':''}"><span class="nm">${esc(d.name||'Unnamed device')}</span><span class="bar"><i style="width:${Math.round(h*100)}%;background:${colour(h)}"></i></span></button></li>`}).join(''):`<li class="empty">${scan?'Listening… no earbuds seen yet. Try “Show all devices”.':'Nothing yet. Start scanning.'}</li>`;
+  const d=pick&&devs.get(pick);
+  if(d&&now-d.seen<8000){
+    const h=heat(d.avg), c=colour(h);
+    document.documentElement.style.setProperty('--heat',c);
+    $('arc').style.strokeDashoffset=527.8*(1-h);
+    $('word').textContent=words.find(w=>h>=w[0])[1];
+    $('rssi').textContent=`Signal ${Math.round(d.avg)} dBm`;
+    $('target').textContent='Tracking: '+(d.name||'Unnamed device');
+    beepEvery(h);
+  }else if(d){
+    $('word').textContent='Lost';$('rssi').textContent='No signal for a few seconds';$('arc').style.strokeDashoffset=527.8;beepEvery(-1);
+  }
+}
+
+function beepEvery(h){
+  clearTimeout(beepT);
+  if(!$('beep').checked||h<0||!ac||!scan)return;
+  const tone=()=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=440+700*h;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.12);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.13)};
+  tone(); beepT=setTimeout(()=>beepEvery(h),1400-1250*h);
+}
+
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b){pick=b.dataset.id;render()}});
+$('all').addEventListener('change',render);
+
+$('start').addEventListener('click',async()=>{
+  $('err').hidden=true;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(_){}
+  try{
+    scan=await navigator.bluetooth.requestLEScan({acceptAllAdvertisements:true,keepRepeatedDevices:true});
+    navigator.bluetooth.addEventListener('advertisementreceived',onAdv);
+    $('start').hidden=true;$('stop').hidden=false;$('word').textContent='Pick';$('rssi').textContent='Tap your buds in the list below';
+  }catch(err){$('err').textContent='Could not start scanning: '+err.message+'. Check that Bluetooth and Location are on and that you allowed the permission.';$('err').hidden=false}
+});
+$('stop').addEventListener('click',()=>{
+  if(scan&&scan.active)scan.stop(); scan=null; clearTimeout(beepT);
+  navigator.bluetooth.removeEventListener('advertisementreceived',onAdv);
+  $('start').hidden=false;$('stop').hidden=true;$('word').textContent='Paused';$('rssi').textContent='Tap Start to scan again';
+});
+setInterval(render,700);
+}
+</script>
+</body>
+</html>
