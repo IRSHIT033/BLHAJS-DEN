@@ -5,8 +5,7 @@ the post's sound in your app.
 
 Story (30 s):
   0-6s   rainy night on a grassy hill above a neon city. She waits under a
-         flickering streetlamp; a beat-up secondhand car (mismatched primer
-         door, rust spots) pulls up with its headlights on.
+         flickering streetlamp; a white car pulls up with its headlights on.
   6-12s  he steps out and walks to her as the rain stops.
  12-16s  they hold hands.
  16-22s  slow dance while music drifts from the car radio.
@@ -48,12 +47,12 @@ NIGHT = 0.38  # how dark the meadow is
 # --------------------------------------------------------------------- car
 
 CAR_W, CAR_H = 48, 19
-BODY = (150, 56, 74)
-BODY_HI = (186, 84, 98)
-BODY_D = (104, 36, 56)
-PRIMER = (128, 128, 138)
-RUST = (168, 92, 50)
-GLASS = (54, 70, 104)
+BODY = (232, 234, 240)  # white car
+BODY_HI = (255, 255, 255)
+BODY_D = (170, 174, 190)
+PRIMER = (222, 224, 232)  # door panel
+RUST = (196, 200, 212)  # small scuffs
+GLASS = (30, 36, 58)  # tinted windows
 GLASS_HI = (120, 150, 190)
 CHROME = (180, 182, 196)
 TIRE = (28, 24, 32)
@@ -86,7 +85,9 @@ def make_car(wheel_angle, door_open, headlights, dark):
     f(2, 9, 45, 9, BODY_HI)
     f(2, 14, 45, 14, BODY_D)
     f(22, 9, 31, 13, PRIMER)  # mismatched secondhand door
-    f(22, 9, 22, 13, (100, 100, 110))
+    f(22, 9, 22, 13, (150, 154, 170))
+    f(31, 9, 31, 13, (150, 154, 170))
+    f(3, 11, 44, 11, (200, 204, 216))  # side crease
     f(29, 11, 30, 11, CHROME)  # handle
     for rx, ry in ((6, 12), (7, 13), (39, 13), (40, 12), (13, 11)):
         f(rx, ry, rx, ry, RUST)
@@ -371,6 +372,10 @@ def foreground(img, t):
 
 
 CD = 0.25  # character darkness at night
+DON_SKIN = (128, 82, 58)
+DON = dict(hair=(34, 24, 26), hair2=(58, 40, 40), shirt=(70, 68, 88), shirt2=(52, 50, 68),
+           pants=(54, 54, 70), pants2=(42, 42, 56), shoes=(236, 236, 240), chain=(250, 206, 90))
+HIM = dict(skin=DON_SKIN, pal=DON, locs=True)
 
 
 def render(t):
@@ -412,7 +417,7 @@ def render(t):
         lamp_light(img, t)
         if ax is not None:
             bob = 1 if walking and math.cos(2 * phase) > 0.3 else 0
-            place(img, make_char("boy", phase=phase, walking=walking, hold=hold, kiss=dance and t > DANCE_T0 + 0.6,
+            place(img, make_char("boy", **HIM, phase=phase, walking=walking, hold=hold, kiss=dance and t > DANCE_T0 + 0.6,
                                  blush=t > WALK_T1, closed=dance, dark=CD), ax, bob=bob)
         girl_closed = (t < CAR_T1 and (t % 3.0) > 2.7) or dance
         place(img, make_char("girl", hold=hold, kiss=dance and t > DANCE_T0 + 0.6, blush=t > DOOR_T1,
@@ -424,7 +429,7 @@ def render(t):
         hood = CAR_GROUND - CAR_H + 1 + 9
         place(img, make_char("girl", sit=True, kiss=True, blush=True, closed=(t % 5) < 3.5 and t < STAR_T,
                              dark=CD), cx + 29, foot=hood + 1)
-        place(img, make_char("boy", sit=True, blush=True, closed=(t % 4.5) > 3.6, dark=CD), cx + 40, foot=hood + 1)
+        place(img, make_char("boy", **HIM, sit=True, blush=True, closed=(t % 4.5) > 3.6, dark=CD), cx + 40, foot=hood + 1)
 
     # music from the car radio
     if t > DANCE_T0 - 0.5:

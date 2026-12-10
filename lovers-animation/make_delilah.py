@@ -57,7 +57,8 @@ PAPER = (248, 248, 255)
 
 
 def make_char(kind, phase=0.0, walking=False, hold=False, kiss=False, blush=False,
-              closed=False, dark=0.0, sit=False, guitar=False, strum=0, letter=False):
+              closed=False, dark=0.0, sit=False, guitar=False, strum=0, letter=False,
+              skin=SKIN, pal=None, locs=False):
     """RGBA sprite (CH x CW) facing right, feet/seat on row 26."""
     rgb = np.zeros((CH, CW, 3), float)
     msk = np.zeros((CH, CW), bool)
@@ -79,7 +80,8 @@ def make_char(kind, phase=0.0, walking=False, hold=False, kiss=False, blush=Fals
 
     swing = math.sin(phase) if walking else 0.0
     lean = 1 if kiss else 0
-    pal = BOY if kind == "boy" else GIRL
+    if pal is None:
+        pal = BOY if kind == "boy" else GIRL
 
     # ---- legs
     if sit:
@@ -90,7 +92,7 @@ def make_char(kind, phase=0.0, walking=False, hold=False, kiss=False, blush=Fals
             f0(13, 23, 14, 24, pal["pants2"])
             f0(13, 25, 16, 26, pal["shoes"])
         else:
-            f0(11, 24, 13, 25, SKIN)
+            f0(11, 24, 13, 25, skin)
             f0(13, 25, 15, 26, pal["shoes"])
     else:
         hip = 19 if kind == "boy" else 22
@@ -100,7 +102,7 @@ def make_char(kind, phase=0.0, walking=False, hold=False, kiss=False, blush=Fals
             if kind == "boy":
                 col = pal["pants2"] if leg == "back" else pal["pants"]
             else:
-                col = (226, 182, 152) if leg == "back" else SKIN
+                col = (226, 182, 152) if leg == "back" else skin
             for y in range(hip, 25):
                 u = (y - hip) / (24 - hip)
                 x = base + round(off * u)
@@ -122,14 +124,14 @@ def make_char(kind, phase=0.0, walking=False, hold=False, kiss=False, blush=Fals
             f(5 - spread, y, 10 + spread, y, pal["dress"])
             p(5 - spread, y, pal["dress2"])
         f(5, 15, 10, 15, pal["dress2"])
-    f(7 + lean, 11, 8 + lean, 11, SKIN)
+    f(7 + lean, 11, 8 + lean, 11, skin)
 
     # ---- arms
     arm = pal["shirt2"] if kind == "boy" else pal["dress2"]
     s = round(1.2 * swing)
     f(4, 12, 4, 14, arm)
     f(4 - s, 15, 4 - s, 17, arm)
-    p(4 - s, 18, SKIN)
+    p(4 - s, 18, skin)
 
     if guitar:  # guitar on the lap, strumming hand moves on the beat
         f0(9, 19, 11, 19, GUITAR)
@@ -143,28 +145,32 @@ def make_char(kind, phase=0.0, walking=False, hold=False, kiss=False, blush=Fals
             p0(nx, ny, NECK)
         p0(16, 17, (70, 44, 30))
         p0(16, 16, (70, 44, 30))
-        p0(15, 19, SKIN)  # fretting hand
+        p0(15, 19, skin)  # fretting hand
         f(9, 12, 9, 13, arm)
         p0(9, 20, arm)
-        p0(10, 20 + strum, SKIN)
+        p0(10, 20 + strum, skin)
     elif hold:
         f(9, 12, 10, 13, arm)
-        f(10, 14, 14, 15, arm if kind == "boy" else SKIN)
-        f(15, 14, 15, 15, SKIN)
+        f(10, 14, 14, 15, arm if kind == "boy" else skin)
+        f(15, 14, 15, 15, skin)
         if letter:
             f(14, 11, 16, 13, PAPER)
             p(15, 12, (230, 120, 140))  # little heart seal
     else:
         f(9, 12, 9, 14, arm)
         f(9 + s, 15, 9 + s, 17, arm)
-        p(9 + s, 18, SKIN)
+        p(9 + s, 18, skin)
 
     # ---- head
     hx = lean
     if kind == "girl":
         f(3 + hx, 4, 6 + hx, 14, pal["hair2"])
         f(3 + hx, 4, 5 + hx, 13, pal["hair"])
-    f(4 + hx, 3, 11 + hx, 10, SKIN)
+    if locs:
+        f(2 + hx, 3, 6 + hx, 13, pal["hair"])
+        for lx in range(2, 7, 2):
+            f(lx + hx, 5, lx + hx, 13, pal.get("hair2", pal["hair"]))
+    f(4 + hx, 3, 11 + hx, 10, skin)
     for cx, cy in ((4, 3), (11, 3), (4, 10), (11, 10)):
         rgb[cy + sy, cx + hx + OX] = 0
         msk[cy + sy, cx + hx + OX] = False
@@ -184,6 +190,9 @@ def make_char(kind, phase=0.0, walking=False, hold=False, kiss=False, blush=Fals
         f(9 + hx, 7, 10 + hx, 7, EYE)
     else:
         f(10 + hx, 6, 10 + hx, 7, EYE)
+    if pal.get("chain") and not guitar:
+        f(7 + hx, 12, 9 + hx, 12, pal["chain"])
+        p(8 + hx, 13, pal["chain"])
     if blush:
         p(9 + hx, 8, BLUSH)
         p(8 + hx, 8, BLUSH)
